@@ -1,105 +1,221 @@
-# Opinion Mining & Debate-Preparation Agent
+# RoadVisionAI
 
-Stance classification of climate tweets, from classical machine learning to small LLMs, and an interactive LLM agent that prepares debate slides.
+**AI-powered road inspection and maintenance decision-support platform**
 
-Graded NLP project — Master MIAGE IA2 (Applied AI), Université Côte d'Azur, delivered at EMSI Rabat · 2026
-Authors: **Youssra Akaili** & **Malak Bakhouti**
+*General Directorate of Roads — Ministry of Equipment and Water, Kingdom of Morocco*
+*Fourth-year engineering internship project — Digital Development and Information Systems, EMSI Rabat*
+
+## Overview
+
+RoadVisionAI is a functional prototype designed to assist road engineers in
+pavement inspection and maintenance decision-making.
+
+The platform analyzes road-inspection images using YOLO11, detects and
+localizes pavement defects, estimates their severity, and computes an internal
+simplified pavement-condition indicator.
+
+It also presents the DGR visual-assessment rating separately and generates
+preliminary, source-grounded maintenance recommendations that must be
+validated, modified, or rejected by a road engineer.
+
+> RoadVisionAI is a decision-support tool. It does not replace engineering
+> expertise or produce an official DGR or ASTM pavement-condition rating.
+
+## Project status
+
+> **Status: Functional prototype**
+
+The following components are currently integrated:
+
+**Inspection and analysis**
+
+- Authentication and role-based access control
+- Inspection creation and management
+- Multiple-image upload
+- Controlled addition and removal of frames after analysis
+- Asynchronous image analysis
+- Analysis re-run with versioned results — previous versions are kept
+- YOLO11 pavement-defect detection
+- Bounding-box visualization
+- Detection confidence and estimated severity
+
+**Assessment and recommendation**
+
+- Internal simplified pavement-condition indicator
+- Separate DGR visual-assessment rating
+- Rule-based preliminary maintenance recommendations
+- RAG-based technical-source retrieval
+- Recommendation traceability, bound to the analysis it came from
+- Engineer validation, modification, or rejection
+
+**Administration and reporting**
+
+- Role-specific dashboards (administrator, inspection agent, road engineer)
+- User administration
+- Road-section reference data with archiving and restoration
+- AI model registry with promotion to production
+- Audit log
+- PDF report generation and download
+
+**Technical stack**
+
+- Angular frontend and FastAPI backend
+- PostgreSQL/PostGIS and MinIO integration
+- ChromaDB vector index for technical references
+- Docker Compose environment
+
+Business validation, extended model evaluation, and production deployment
+remain to be completed.
 
 ---
 
-## Task
+## Main workflow
 
-- **Dataset:** [`cardiffnlp/tweet_eval`](https://huggingface.co/datasets/cardiffnlp/tweet_eval), configuration `stance_climate` (SemEval 2016, Task 6)
-- **Target:** "Climate Change is a Real Concern"
-- **Classes:** `none` (0), `against` (1), `favor` (2)
-- **Splits:** 355 train · 40 validation · 169 test
+```mermaid
+flowchart TD
+    A[Road inspection images] --> B[YOLO11 detection]
+    B --> C[Defect type and severity]
+    C --> D[Frame review by agent or administrator]
+    D --> E[Condition assessment]
+    E --> F[Rule Engine]
+    F --> G[RAG source retrieval]
+    G --> H[Preliminary recommendation]
+    H --> I[Validation, modification or rejection by engineer]
+    I --> J[Maintenance plan — created as a draft]
+    J --> K[PDF report]
+```
 
-The main difficulty is a strong class imbalance: only **13 `against` tweets** (3.7 %) in the training set. Macro F1 is therefore used as the main metric.
+Frames can be added or removed before a decision is made; results are then
+marked as requiring re-computation. Once the engineer has decided, or once a
+maintenance plan exists, frames are locked.
 
-![Class distribution](images/class_distribution.png)
+The maintenance plan produced after validation starts as a **draft**. Reports
+generated from a draft plan carry a provisional marking.
 
 ---
 
-## Part 1 — Comparing classification methods
+## Roles and permissions
 
-| Step | Method |
+| Role | Permissions |
 |---|---|
-| 1 | Exploration and light regex cleaning (`#SemST`, `@user` removed, hashtag words kept) |
-| 2 | TF-IDF + Logistic Regression / LinearSVC / Multinomial Naive Bayes |
-| 3a | Word2Vec (gensim, trained on the train split) + Logistic Regression |
-| 3b | Frozen Transformer (`distilroberta-base`, mean pooling) + Logistic Regression |
-| 4 | Small LLM `Qwen/Qwen2.5-0.5B-Instruct`, zero-shot and few-shot |
-| 5 | Comparative evaluation on the same test split, confusion matrices, error analysis |
+| **Inspection agent** | Creates inspections, uploads images, starts analyses, deletes their own inspections before analysis |
+| **Road engineer** | Reviews results, validates, modifies or rejects recommendations, generates reports |
+| **Administrator** | All of the above, plus user administration, reference data, AI model registry, audit log |
 
-### Results (test set, 169 tweets)
-
-| Method | Accuracy | Macro F1 |
-|---|---|---|
-| **DistilRoBERTa (frozen) + scaler + LogReg (balanced)** | **0.769** | **0.571** |
-| DistilRoBERTa (frozen) + LogReg | 0.775 | 0.490 |
-| TF-IDF + LinearSVC (balanced) | 0.710 | 0.414 |
-| TF-IDF + LogReg | 0.728 | 0.401 |
-| Word2Vec + scaler + LogReg | 0.621 | 0.366 |
-| Qwen2.5-0.5B few-shot (1 example per class) | 0.367 | 0.346 |
-| Qwen2.5-0.5B zero-shot | 0.331 | 0.324 |
-| Baseline (majority class) | 0.728 | 0.281 |
-
-![F1 comparison](images/f1_comparison.png)
-
-**Key findings**
-- Accuracy is misleading here: always predicting `favor` already reaches 0.728.
-- The frozen Transformer performs best thanks to large-scale pre-training, which compensates for the very small dataset.
-- Word2Vec trained on ~6,000 words learns no useful semantics.
-- The 0.5B LLM receives the target in its prompt but confuses negative tone with `against` and over-predicts that class.
-
-![Confusion matrices](images/confusion_matrices.png)
+Permissions are computed server-side and reflected by the interface. Hiding a
+button is a convenience; the API enforces the rule.
 
 ---
 
-## Part 2 — Interactive debate-preparation agent
+## Prerequisites
 
-A Human-in-the-Loop agent that runs in the terminal (`input()`):
+| Software | Version |
+|---|---|
+| Docker Engine | 24.0 or later |
+| Docker Compose | v2 |
+| Git | any |
 
-1. The user enters a **motion** (e.g. "Is climate change a hoax?") and chooses whether label meaning should be inverted relative to the dataset target.
-2. **Tool 1 – `retrieve_texts`** finds the k most similar tweets (cosine similarity, TF-IDF or recentred frozen-Transformer space).
-3. **Tool 2 – `analyze_opinions`** classifies them with a Part 1 backend and reports the backend's test F1.
-4. At each turn, an **LLM intent router** maps the free-text request to an action code (0–4), and a **deterministic Python state machine** executes it: change parameters, draft slides, export PNG slides, show the log and quit.
-5. **Tool 3 – `Generer_Images_Slides`** (course-provided renderer) produces 3 PNG slides; slides are validated before rendering.
-
-Design principle: **the LLM understands, Python acts.** The LLM only classifies the request and rewrites bullet points; all execution, state updates and format constraints are handled by Python. Every decision is recorded in a session log.
-
-![Agent architecture](images/agent_architecture.png)
-
-### Generated slides (example session)
-
-| | | |
-|---|---|---|
-| ![Slide 1](images/slides/slide_01.png) | ![Slide 2](images/slides/slide_02.png) | ![Slide 3](images/slides/slide_03.png) |
+A Google Gemini API key is required for recommendation wording. Without a valid
+key, the platform produces a deterministic fallback justification: computed
+values are unchanged, only the wording differs.
 
 ---
 
-## How to run
-
-The notebook was developed on **Google Colab with a T4 GPU**.
+## Installation
 
 ```bash
-pip install -r requirements.txt
-jupyter notebook opinion_mining_debate_agent.ipynb
+git clone <repository-url> roadvisionai
+cd roadvisionai
+cp .env.example .env
+# edit .env — see the installation guide
+docker compose up -d --build
+docker compose exec backend alembic upgrade head
 ```
 
-- Random seed fixed to **42** everywhere for reproducibility.
-- Models are downloaded from the Hugging Face Hub on first run (`distilroberta-base`, `Qwen/Qwen2.5-0.5B-Instruct`).
-- The slide renderer module `slide_renderer.py` is provided by the course and is written by a cell of the notebook.
+Create the first administrator — no account exists on a fresh database:
 
-## Repository structure
-
-```
-├── opinion_mining_debate_agent.ipynb   # full notebook, executed, with outputs
-├── images/                             # figures, agent diagram and generated slides
-├── requirements.txt
-└── README.md
+```bash
+docker compose exec backend python scripts/create_admin.py \
+    --username <username> --email <address>
 ```
 
-## Tech stack
+The password is prompted without echo.
 
-Python · scikit-learn · gensim · PyTorch · Hugging Face Transformers & Datasets · Qwen2.5-0.5B-Instruct · pandas · matplotlib · Pillow
+The interface is then available at `http://localhost`.
+
+Full instructions, including AI model registration, technical-reference
+ingestion and environment recovery, are in the installation guide.
+
+---
+
+## Documentation
+
+| Document | Path |
+|---|---|
+| Installation guide | [`docs/GUIDE_INSTALLATION.md`](docs/GUIDE_INSTALLATION.md) |
+| User guide | [`docs/GUIDE_UTILISATION.md`](docs/GUIDE_UTILISATION.md) |
+
+---
+
+## Testing
+
+Automated tests live in `backend/tests/`. They run against a real PostgreSQL
+instance and a fake storage backend.
+
+```bash
+cd backend
+uv sync
+POSTGRES_HOST=<host> .venv/bin/pytest tests/
+```
+
+Tests covering the administrator bootstrap script have been executed and pass.
+The remaining suites have not been re-run against the current codebase and
+should be verified before relying on them.
+
+---
+
+## Internal pavement-condition indicator — scope and limits
+
+The indicator shown as *PCI interne simplifié* is computed by this prototype
+from detection counts, estimated severity, and internal weights. It is
+expressed on a 0–100 scale for readability.
+
+**It is not**:
+
+- an official DGR pavement-condition rating;
+- an ASTM D6433 PCI computation;
+- a substitute for on-site inspection.
+
+The DGR visual-assessment rating (0/1/2 per damage family) is presented
+separately, and is likewise computed by the prototype for guidance only.
+
+Both figures are subject to review by a qualified road engineer.
+
+---
+
+## Demonstration data
+
+`infrastructure/postgres/init/05_seed_gis.sql` contains approximate,
+unofficial geographic data built from public road axes. It does not constitute
+a reference validated by the DGR, and exists only so that the map has something
+to display on a fresh installation.
+
+The actual DGR reference data must be imported separately, through
+**Administration → Road sections** or the `POST /api/road-sections` endpoint.
+
+---
+
+## Security
+
+The repository must remain **private**. It must never contain passwords, API
+keys, `.env` files, personal data, confidential operational imagery, or
+database dumps.
+
+---
+
+## License and ownership
+
+Internship project carried out for the General Directorate of Roads, Ministry
+of Equipment and Water, Kingdom of Morocco.
+
+Developed by Malak Bakhouti — EMSI Rabat.
