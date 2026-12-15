@@ -1,0 +1,12 @@
+datasets
+scikit-learn
+gensim
+transformers
+torch
+accelerate
+pillow
+matplotlib
+pandas
+numpy
+scipy
+jupyter

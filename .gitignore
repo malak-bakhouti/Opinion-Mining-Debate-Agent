@@ -1,0 +1,8 @@
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+slides_out/
+slides_test/
+slide_renderer.py
+.env
+.venv/
