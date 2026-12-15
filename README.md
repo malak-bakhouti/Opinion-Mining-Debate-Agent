@@ -2,7 +2,7 @@
 
 **Who is for, against or neutral on climate change?** This project detects the stance of tweets toward the claim *"Climate Change is a Real Concern"*, compares four families of NLP methods (TF-IDF, Word2Vec, a frozen Transformer and a small LLM), then reuses them in an interactive agent that analyses a debate motion and generates presentation slides.
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/malak-bakhouti/Opinion-Mining-Debate-Preparation-Agent/blob/main/opinion_mining_debate_agent.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/malak-bakhouti/Opinion-Mining-Debate-Agent/blob/main/opinion_mining_debate_agent.ipynb)
 ![Python](https://img.shields.io/badge/Python-3-blue)
 ![Hugging Face](https://img.shields.io/badge/Hugging%20Face-Transformers-yellow)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green)
