@@ -1,4 +1,4 @@
-# Opinion Mining & Debate-Preparation Agent
+# Opinion Mining & Debate-Preparation Agent 💬
 
 **Who is for, against or neutral on climate change?** This project detects the stance of tweets toward the claim *"Climate Change is a Real Concern"*, compares four families of NLP methods (TF-IDF, Word2Vec, a frozen Transformer and a small LLM), then reuses them in an interactive agent that analyses a debate motion and generates presentation slides.
 
